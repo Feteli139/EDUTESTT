@@ -1950,7 +1950,7 @@ function startTestTimer() {
 }
 
 /* =========================
-   SƏHİFƏ DƏYİŞMƏ NƏZARƏTİ
+   TEST QAYDA POZUNTUSU NƏZARƏTİ
 ========================= */
 
 function installExitDetection() {
@@ -1960,6 +1960,13 @@ function installExitDetection() {
         "visibilitychange",
         onVisibilityChange
     );
+    document.addEventListener("contextmenu", onExamContextMenu, true);
+    document.addEventListener("selectstart", onExamSelectStart, true);
+    document.addEventListener("dragstart", onExamDragStart, true);
+    document.addEventListener("copy", onExamClipboard, true);
+    document.addEventListener("cut", onExamClipboard, true);
+    document.addEventListener("paste", onExamClipboard, true);
+    document.addEventListener("keydown", onExamKeyDown, true);
 }
 
 function removeExitDetection() {
@@ -1967,6 +1974,13 @@ function removeExitDetection() {
         "visibilitychange",
         onVisibilityChange
     );
+    document.removeEventListener("contextmenu", onExamContextMenu, true);
+    document.removeEventListener("selectstart", onExamSelectStart, true);
+    document.removeEventListener("dragstart", onExamDragStart, true);
+    document.removeEventListener("copy", onExamClipboard, true);
+    document.removeEventListener("cut", onExamClipboard, true);
+    document.removeEventListener("paste", onExamClipboard, true);
+    document.removeEventListener("keydown", onExamKeyDown, true);
 }
 
 function onVisibilityChange() {
@@ -1975,6 +1989,96 @@ function onVisibilityChange() {
     if (document.hidden) {
         registerViolation("tab_switch");
     }
+}
+
+function hasActiveTest() {
+    return Boolean(currentTest) && !testSubmitting;
+}
+
+function isExamInteraction(event) {
+    return (
+        hasActiveTest() &&
+        event.target instanceof Element &&
+        event.target.closest(".test-taking")
+    );
+}
+
+function isOpenAnswerField(target) {
+    return (
+        target instanceof Element &&
+        target.closest(".open-answer-input")
+    );
+}
+
+function onExamContextMenu(event) {
+    if (!isExamInteraction(event) || isOpenAnswerField(event.target)) {
+        return;
+    }
+
+    event.preventDefault();
+    registerViolation("context_menu");
+}
+
+function onExamSelectStart(event) {
+    if (!isExamInteraction(event) || isOpenAnswerField(event.target)) {
+        return;
+    }
+
+    event.preventDefault();
+    registerViolation("text_selection");
+}
+
+function onExamDragStart(event) {
+    if (!isExamInteraction(event)) return;
+
+    event.preventDefault();
+    registerViolation("drag_attempt");
+}
+
+function onExamClipboard(event) {
+    if (!hasActiveTest()) return;
+
+    if (
+        event.type !== "paste" &&
+        isOpenAnswerField(event.target)
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    registerViolation(`${event.type}_attempt`);
+}
+
+function onExamKeyDown(event) {
+    if (!hasActiveTest()) return;
+
+    const key = event.key.toLowerCase();
+    const modifier = event.ctrlKey || event.metaKey;
+    const answerField = isOpenAnswerField(event.target);
+    const pasteShortcut =
+        (modifier && key === "v") ||
+        (event.shiftKey && key === "insert");
+    const copyShortcut =
+        (modifier && ["c", "x"].includes(key) && !answerField) ||
+        (event.ctrlKey && key === "insert");
+    const restrictedShortcut =
+        event.key === "F12" ||
+        (modifier && ["f", "p", "s", "u"].includes(key)) ||
+        (modifier && event.shiftKey && ["i", "j", "c"].includes(key)) ||
+        (event.altKey && event.metaKey && ["i", "j", "c"].includes(key));
+
+    if (!pasteShortcut && !copyShortcut && !restrictedShortcut) {
+        return;
+    }
+
+    event.preventDefault();
+    registerViolation(
+        pasteShortcut
+            ? "paste_shortcut"
+            : copyShortcut
+                ? "copy_shortcut"
+                : "restricted_shortcut"
+    );
 }
 
 /* =========================
@@ -2016,7 +2120,8 @@ async function registerViolation(reason) {
 
         if (violationCount === 1) {
             alert(
-                "Diqqət! Test zamanı başqa səhifəyə keçmək qeydə alındı. " +
+                "Diqqət! Test zamanı mətn seçmə/köçürmə və ya başqa səhifəyə " +
+                "keçmə cəhdi qeydə alındı. " +
                 "İkinci pozuntuda test avtomatik göndəriləcək."
             );
         }
