@@ -1,7 +1,18 @@
 {
   "version": 2,
   "builds": [
-    { "src": "server.js", "use": "@vercel/node" },
+    {
+      "src": "server.js",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": [
+          "sayt.html",
+          "sayt.css",
+          "sayt.js",
+          "favicon.svg"
+        ]
+      }
+    },
     { "src": "sayt.html", "use": "@vercel/static" },
     { "src": "sayt.css", "use": "@vercel/static" },
     { "src": "sayt.js", "use": "@vercel/static" },
