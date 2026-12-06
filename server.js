@@ -29,6 +29,7 @@ const PORT = process.env.PORT || 3000;
 const MAX_PDF_FILE_SIZE = 50 * 1024 * 1024;
 const MAX_PDF_PAGES = 500;
 const PDF_AI_CONCURRENCY = 1;
+const SESSION_TTL_SECONDS = 24 * 60 * 60;
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
@@ -47,7 +48,6 @@ const supabase = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-const sessions = new Map();
 // The tagged value keeps open answers compatible with the existing options column.
 const OPEN_ANSWER_MARKER = "__EDUTEST_OPEN_ANSWER_V1__";
 
@@ -126,27 +126,57 @@ function getCookie(req, name) {
     return null;
 }
 
+function hashSessionToken(token) {
+    return crypto.createHash("sha256").update(token).digest("hex");
+}
+
 function setSessionCookie(res, token) {
     const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
 
     res.setHeader(
         "Set-Cookie",
-        `edutest_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secure}`
+        `edutest_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL_SECONDS}${secure}`
     );
 }
 
-function auth(req, res, next) {
-    const token = getCookie(req, "edutest_session");
-    const user = token ? sessions.get(token) : null;
+function clearSessionCookie(res) {
+    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
 
-    if (!user) {
+    res.setHeader(
+        "Set-Cookie",
+        `edutest_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`
+    );
+}
+
+async function auth(req, res, next) {
+    const token = getCookie(req, "edutest_session");
+
+    if (!token) {
         return res.status(401).json({
             message: "Sessiya bitib. Yenidən giriş et."
         });
     }
 
-    req.user = user;
-    next();
+    try {
+        const session = await db(
+            supabase.from("edutest_app_sessions")
+                .select("user_data")
+                .eq("token_hash", hashSessionToken(token))
+                .gt("expires_at", new Date().toISOString())
+                .maybeSingle()
+        );
+
+        if (!session) {
+            return res.status(401).json({
+                message: "Sessiya bitib. Yenidən giriş et."
+            });
+        }
+
+        req.user = session.user_data;
+        next();
+    } catch (error) {
+        res.status(500).json({ message: safeError(error) });
+    }
 }
 
 function teacherOnly(req, res, next) {
@@ -954,8 +984,25 @@ app.post("/api/login", async (req, res) => {
         };
 
         const token = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(
+            Date.now() + SESSION_TTL_SECONDS * 1000
+        ).toISOString();
 
-        sessions.set(token, user);
+        await db(
+            supabase.from("edutest_app_sessions")
+                .delete()
+                .lt("expires_at", new Date().toISOString())
+        );
+
+        await db(
+            supabase.from("edutest_app_sessions").insert({
+                token_hash: hashSessionToken(token),
+                user_id: String(user.id),
+                user_data: user,
+                expires_at: expiresAt
+            })
+        );
+
         setSessionCookie(res, token);
 
         res.json({ success: true, user });
@@ -968,17 +1015,23 @@ app.get("/api/me", auth, (req, res) => {
     res.json({ user: req.user });
 });
 
-app.post("/api/logout", (req, res) => {
-    const token = getCookie(req, "edutest_session");
+app.post("/api/logout", async (req, res) => {
+    try {
+        const token = getCookie(req, "edutest_session");
 
-    if (token) sessions.delete(token);
+        if (token) {
+            await db(
+                supabase.from("edutest_app_sessions")
+                    .delete()
+                    .eq("token_hash", hashSessionToken(token))
+            );
+        }
 
-    res.setHeader(
-        "Set-Cookie",
-        "edutest_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
-    );
-
-    res.json({ success: true });
+        clearSessionCookie(res);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ message: safeError(error) });
+    }
 });
 
 // =====================================================
@@ -1073,15 +1126,17 @@ app.delete("/api/students/:id", auth, teacherOnly, async (req, res) => {
             .eq("student_id", student.id);
 
         await db(
+            supabase.from("edutest_app_sessions")
+                .delete()
+                .eq("user_id", String(student.id))
+        );
+
+        await db(
             supabase.from("edutest_app_accounts")
                 .delete()
                 .eq("id", student.id)
                 .eq("teacher_id", req.user.id)
         );
-
-        for (const [token, user] of sessions) {
-            if (user.id === student.id) sessions.delete(token);
-        }
 
         res.json({
             success: true,
