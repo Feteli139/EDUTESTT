@@ -2100,6 +2100,18 @@ body.result-review-open {
     width: 100%;
 }
 
+.test-taking .question-card h3,
+.test-taking .answer-option {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.test-taking .open-answer-input {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 .test-taking h2 {
     margin-bottom: 12px;
 }
