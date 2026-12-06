@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10172e">
+    <title>EduTest — Ağıllı təhsil platforması</title>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="sayt.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header class="header" id="header">
+    <a class="logo" href="#home">
+        <span class="logo-icon">E</span>
+        <span>Edu<span class="logo-light">Test</span></span>
+    </a>
+
+    <nav class="public-nav">
+        <a href="#home">Ana səhifə</a>
+        <a href="#features">İmkanlar</a>
+        <a href="#about">Haqqımızda</a>
+    </nav>
+
+    <button class="header-btn" onclick="showLogin('teacher')">
+        Hesaba daxil ol <span>→</span>
+    </button>
+</header>
+
+<main id="publicPage">
+
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Ağıllı təhsil platforması</span>
+
+            <h1>
+                Biliklərini sına,
+                <span>uğura bir addım yaxınlaş.</span>
+            </h1>
+
+            <p>
+                Testləri asanlıqla hazırla, şagirdlərinin inkişafını izlə
+                və tədris prosesini vahid platformadan idarə et.
+            </p>
+
+            <div class="hero-buttons">
+                <button class="primary-btn" onclick="showLogin('teacher')">
+                    Müəllim kabineti <span>→</span>
+                </button>
+                <button class="secondary-btn" onclick="showLogin('student')">
+                    Şagird girişi
+                </button>
+            </div>
+
+            <div class="hero-info">
+                <span>✓ Rahat idarəetmə</span>
+                <span>✓ Avtomatik qiymətləndirmə</span>
+                <span>✓ Ağıllı testlər</span>
+            </div>
+        </div>
+
+        <div class="hero-visual">
+            <div class="preview-card">
+                <div class="preview-top">
+                    <div class="preview-brand">
+                        <span class="mini-logo">E</span>
+                        <div>
+                            <strong>EduTest</strong>
+                            <small>Şagird paneli</small>
+                        </div>
+                    </div>
+                    <span class="status-pill">● Aktiv</span>
+                </div>
+
+                <div class="preview-title">
+                    <small>BUGÜNKÜ HƏDƏF</small>
+                    <h3>Öyrənməyə davam et!</h3>
+                    <p>Hər test səni uğura yaxınlaşdırır.</p>
+                </div>
+
+                <div class="preview-stats">
+                    <div>
+                        <strong>100%</strong>
+                        <small>İnkişaf imkanı</small>
+                    </div>
+                    <div>
+                        <strong>24/7</strong>
+                        <small>Əlçatanlıq</small>
+                    </div>
+                </div>
+
+                <div class="preview-progress">
+                    <div><span></span></div>
+                    <small>Öyrənmə heç vaxt dayanmır</small>
+                </div>
+
+                <div class="preview-bottom">
+                    <span>📚</span>
+                    <span>Bu gün daha çox öyrən!</span>
+                    <span>✦</span>
+                </div>
+            </div>
+
+            <div class="floating-badge badge-one">
+                <span>✓</span> Sürətli nəticə
+            </div>
+            <div class="floating-badge badge-two">
+                <span>✦</span> Ağıllı sistem
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="features">
+        <div class="section-heading">
+            <span class="section-label">PLATFORMANIN İMKANLARI</span>
+            <h2>Öyrənmək və idarə etmək<br>artıq daha asandır.</h2>
+            <p>Hazırlıq prosesinin bütün vacib alətləri bir yerdə.</p>
+        </div>
+
+        <div class="feature-grid">
+            <article class="feature-card">
+                <div class="feature-icon purple">📝</div>
+                <h3>Onlayn testlər</h3>
+                <p>Test yarat, dərc et və şagirdlərinin nəticələrini avtomatik yoxla.</p>
+                <span class="feature-number">01</span>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon blue">🤖</div>
+                <h3>Süni intellekt</h3>
+                <p>Mövzuya uyğun suallar yarat və PDF-dəki hazır sualları köçür.</p>
+                <span class="feature-number">02</span>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon green">📊</div>
+                <h3>Ətraflı statistika</h3>
+                <p>Şagirdlərin ballarını, nəticələrini və test tarixçəsini izlə.</p>
+                <span class="feature-number">03</span>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon orange">🎓</div>
+                <h3>Şagird idarəetməsi</h3>
+                <p>Şagird hesablarını yarat və bütün hazırlıq prosesini idarə et.</p>
+                <span class="feature-number">04</span>
+            </article>
+        </div>
+    </section>
+
+    <section class="login-section" id="login">
+        <div class="login-decoration">
+            <span class="decoration-circle circle-one"></span>
+            <span class="decoration-circle circle-two"></span>
+        </div>
+
+        <div class="login-box">
+            <div class="login-heading">
+                <span class="login-logo">E</span>
+                <span class="section-label">EDUTEST HESABI</span>
+                <h2 id="loginTitle">Müəllim kabineti</h2>
+                <p id="loginDescription">Hesabınıza daxil olaraq idarəetməyə başlayın.</p>
+            </div>
+
+            <div class="role-buttons">
+                <button type="button" onclick="showLogin('teacher')" id="teacherTab" class="active">
+                    👩‍🏫 Müəllim
+                </button>
+                <button type="button" onclick="showLogin('student')" id="studentTab">
+                    🎓 Şagird
+                </button>
+            </div>
+
+            <form id="loginForm">
+                <label for="username" id="usernameLabel">Müəllim istifadəçi adı</label>
+                <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    placeholder="İstifadəçi adınızı yazın"
+                    autocomplete="username"
+                    required
+                >
+
+                <label for="password">Şifrə</label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Şifrənizi yazın"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button class="primary-btn full-btn" id="loginButton" type="submit">
+                    Daxil ol <span>→</span>
+                </button>
+            </form>
+
+            <p class="login-note" id="loginNote">
+                Şagird hesabları müəllim tərəfindən yaradılır.
+            </p>
+
+            <p id="loginMessage" class="form-message" role="status" aria-live="polite"></p>
+        </div>
+    </section>
+</main>
+
+<section id="dashboard" class="dashboard hidden">
+
+    <aside class="sidebar">
+        <a class="sidebar-logo" href="#" onclick="showSection('overview'); return false;">
+            <span class="logo-icon">E</span>
+            <span>Edu<span>Test</span></span>
+        </a>
+
+        <div class="sidebar-caption">İŞ SAHƏSİ</div>
+
+        <div class="user-info">
+            <div class="user-avatar">👤</div>
+            <div class="user-details">
+                <strong id="userName">İstifadəçi</strong>
+                <small id="userRole">İstifadəçi</small>
+            </div>
+        </div>
+
+        <div class="sidebar-menu">
+            <button onclick="showSection('overview')" data-section="overview" class="active teacher-only">
+                <span>⌂</span> Ana səhifə
+            </button>
+
+            <button id="studentsNav" onclick="showSection('students')" data-section="students">
+                <span>♙</span> Şagirdlər
+            </button>
+
+            <button onclick="showSection('createTest')" data-section="createTest" class="teacher-only">
+                <span>＋</span> Test yarat
+            </button>
+
+            <button onclick="showSection('tests')" data-section="tests" class="teacher-only">
+                <span>▤</span> Testlər
+            </button>
+
+            <button onclick="showSection('results')" data-section="results" class="teacher-only">
+                <span>▥</span> Nəticələr
+            </button>
+
+            <button id="studentTestsNav" class="hidden" onclick="showSection('studentTests')" data-section="studentTests">
+                <span>▣</span> Testlərim
+            </button>
+
+            <button id="studentResultsNav" class="student-only hidden" onclick="showSection('studentResults')" data-section="studentResults">
+                <span>▥</span> Nəticələrim
+            </button>
+
+            <button onclick="showSection('leaderboard')" data-section="leaderboard">
+                <span>🏆</span> Liderlik cədvəli
+            </button>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-help">
+                <span>💡</span>
+                <strong>Öyrənməyə davam et!</strong>
+                <small>Kiçik addımlar böyük uğurlar gətirir.</small>
+            </div>
+
+            <button class="logout-btn" onclick="logout()">
+                <span>↪</span> Hesabdan çıx
+            </button>
+        </div>
+    </aside>
+
+    <div class="main-content">
+
+        <div class="topbar">
+            <div>
+                <span class="topbar-label">EDUTEST / İDARƏETMƏ</span>
+                <h1 id="sectionTitle">Ana səhifə</h1>
+            </div>
+            <div class="topbar-right">
+                <div class="topbar-date" id="currentDate"></div>
+                <div class="topbar-avatar">👤</div>
+            </div>
+        </div>
+
+        <section id="overviewSection" class="content-section">
+            <div class="welcome-card">
+                <div class="welcome-content">
+                    <span class="welcome-label">ŞƏXSİ KABİNET</span>
+                    <h2>Xoş gəlmisən! 👋</h2>
+                    <p>EduTest platformasında işlərini rahatlıqla idarə edə bilərsən.</p>
+                </div>
+                <div class="welcome-art">🎓</div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-top"><span>Şagirdlər</span><span class="stat-icon purple">♙</span></div>
+                    <h2 id="studentCount">0</h2>
+                    <small>Qeydiyyatdan keçmiş şagirdlər</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top"><span>Testlər</span><span class="stat-icon blue">▤</span></div>
+                    <h2 id="testCount">0</h2>
+                    <small>Hazırlanmış testlər</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top"><span>Nəticələr</span><span class="stat-icon green">▥</span></div>
+                    <h2 id="resultCount">0</h2>
+                    <small>İşlənmiş testlər</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top"><span>Orta göstərici</span><span class="stat-icon orange">↗</span></div>
+                    <h2 id="averageScore">—</h2>
+                    <small>Şagirdlərin orta nəticəsi</small>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Son fəaliyyətlər</h2>
+                        <p>Platformadakı son yeniliklər</p>
+                    </div>
+                </div>
+                <div id="recentActivity">
+                    <p class="empty-state">Hələ fəaliyyət yoxdur.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="studentsSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">ŞAGİRD İDARƏETMƏSİ</span>
+                    <h2>Şagirdlər</h2>
+                    <p>Yeni şagird hesabları yarat və mövcud hesabları idarə et.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Yeni şagird əlavə et</h2>
+                        <p>Şagirdin adını və giriş şifrəsini müəyyən et.</p>
+                    </div>
+                    <span class="panel-icon">♙</span>
+                </div>
+
+                <div id="createStudentBox" class="student-form">
+                    <div class="field-group">
+                        <label for="studentName">Şagirdin tam adı</label>
+                        <input id="studentName" type="text" placeholder="Məsələn: Əli Məmmədov">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="studentPassword">Şifrə</label>
+                        <input id="studentPassword" type="password" placeholder="Ən azı 6 simvol">
+                    </div>
+
+                    <button class="primary-btn" onclick="createStudent()">
+                        + Şagird yarat
+                    </button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Şagird siyahısı</h2>
+                        <p>Qeydiyyatda olan şagirdlər</p>
+                    </div>
+                </div>
+                <div id="studentsList" class="items-grid"></div>
+            </div>
+        </section>
+
+        <section id="createTestSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">TEST MƏRKƏZİ</span>
+                    <h2>Test yarat</h2>
+                    <p>Sualları özün əlavə et, mövzudan yarat və ya PDF-dəki hazır sualları köçür.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Yeni test hazırla</h2>
+                        <p>Testin əsas məlumatlarını daxil et.</p>
+                    </div>
+                    <span class="panel-icon">📝</span>
+                </div>
+
+                <div class="test-create-form">
+                    <div class="form-grid">
+                        <div class="field-group">
+                            <label for="testTitle">Testin adı</label>
+                            <input id="testTitle" type="text" placeholder="Məsələn: Riyaziyyat testi">
+                        </div>
+
+                        <div class="field-group">
+                            <label for="testDuration">Test vaxtı (dəqiqə, 0 = limitsiz)</label>
+                            <input id="testDuration" type="number" min="0" max="600" value="10">
+                        </div>
+
+                        <div class="field-group">
+                            <label for="testGrade">Sinif səviyyəsi</label>
+                            <select id="testGrade">
+                                <option value="0">Məktəbəqədər hazırlıq</option>
+                                <option value="1">1-ci sinif</option>
+                                <option value="2">2-ci sinif</option>
+                                <option value="3">3-cü sinif</option>
+                                <option value="4">4-cü sinif</option>
+                                <option value="5">5-ci sinif</option>
+                                <option value="6">6-cı sinif</option>
+                                <option value="7">7-ci sinif</option>
+                                <option value="8">8-ci sinif</option>
+                                <option value="9">9-cu sinif</option>
+                                <option value="10">10-cu sinif</option>
+                                <option value="11">11-ci sinif</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="question-header">
+                        <div>
+                            <h3>Test sualları</h3>
+                            <p>Sualları özün əlavə et, mövzudan yarat və ya PDF-dən köçür.</p>
+                        </div>
+                        <button class="secondary-btn" type="button" onclick="addQuestion()">
+                            + Sual əlavə et
+                        </button>
+                    </div>
+
+                    <div id="questionsContainer"></div>
+
+                    <details id="aiGeneratorBox" class="ai-box">
+                        <summary class="ai-heading">
+                            <div class="ai-icon">✦</div>
+                            <div>
+                                <span class="section-label">AĞILLI KÖMƏKÇİ</span>
+                                <h3>Mövzudan sual yarat və ya PDF-dən köçür</h3>
+                                <p>PDF-dən yalnız mövcud suallar köçürülür, yeni sual yaradılmır.</p>
+                            </div>
+                        </summary>
+
+                        <div class="ai-tools-content">
+                            <div class="field-group">
+                                <label for="aiTopic">Test mövzusu</label>
+                                <input id="aiTopic" type="text" placeholder="Məsələn: Azərbaycan dili — isim">
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="field-group">
+                                    <label for="aiQuestionCount">Sual sayı</label>
+                                    <input id="aiQuestionCount" type="number" min="1" max="30" value="10">
+                                    <small>Mövzudan yaradılacaq sual sayıdır. PDF-dən yalnız hazır suallar köçürülür (maksimum 30).</small>
+                                </div>
+
+                                <div class="field-group">
+                                    <label for="aiDifficulty">Çətinlik səviyyəsi</label>
+                                    <select id="aiDifficulty">
+                                        <option value="easy">Asan</option>
+                                        <option value="medium" selected>Orta</option>
+                                        <option value="hard">Çətin</option>
+                                    </select>
+                                </div>
+
+                                <div class="field-group">
+                                    <label for="aiQuestionType">Sual növü</label>
+                                    <select id="aiQuestionType">
+                                        <option value="mixed" selected>Qarışıq (seçimli və açıq)</option>
+                                        <option value="choice">Seçimli</option>
+                                        <option value="open">Açıq</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button id="aiGenerateButton" class="primary-btn" type="button">
+                                ✦ Mövzudan suallar yarat
+                            </button>
+
+                            <div class="ai-divider"><span>və ya PDF-dəki hazır sualları köçür</span></div>
+
+                            <div class="field-group">
+                                <label for="pdfFile">PDF materialı</label>
+                                <input id="pdfFile" type="file" accept="application/pdf,.pdf">
+                                <small>Ən çox 50 MB və 500 səhifə.</small>
+                            </div>
+                            <small>Bütün PDF emal olunur. Oradakı hazır açıq və qapalı suallar köçürülür.</small>
+
+                            <button id="pdfImportButton" class="secondary-btn" type="button">
+                                📄 PDF-dən hazır sualları köçür
+                            </button>
+
+                            <p id="aiMessage" class="form-message" role="status" aria-live="polite"></p>
+                            <small class="ai-note">PDF-də olmayan sual yaradılmır. Hazır açıq və qapalı suallar olduğu kimi köçürülür; AI cavab açarını tapır və ya sualı həll edir, açıq sual üçün etalon cavab çıxarır. Əmin olmadığı cavabları dərc etməzdən əvvəl redaktorda yoxla.</small>
+                        </div>
+                    </details>
+
+                    <button class="primary-btn publish-create-btn" onclick="createTest()">
+                        Testi yadda saxla <span>→</span>
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <section id="testsSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">TEST MƏRKƏZİ</span>
+                    <h2>Testlər</h2>
+                    <p>Yaradılmış testləri burada tap və dərc et.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Hazırlanmış testlər</h2>
+                        <p>Testlərini burada idarə et və dərc et.</p>
+                    </div>
+                </div>
+                <div id="testsList" class="items-grid"></div>
+            </div>
+        </section>
+
+        <section id="resultsSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">NƏTİCƏ MƏRKƏZİ</span>
+                    <h2>Test nəticələri</h2>
+                    <p>Bütün şagirdlərin son 30 gündəki nəticələrini testə və şagirdə görə süz.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="result-filters">
+                    <label>
+                        Şagird
+                        <select id="resultStudentFilter" onchange="renderResults()">
+                            <option value="">Bütün şagirdlər</option>
+                        </select>
+                    </label>
+                    <label>
+                        Test
+                        <select id="resultTestFilter" onchange="renderResults()">
+                            <option value="">Bütün testlər</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="resultsList" class="items-grid"></div>
+            </div>
+        </section>
+
+        <section id="leaderboardSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">ŞAGİRD NAILİYYƏTLƏRİ</span>
+                    <h2>Liderlik cədvəli</h2>
+                    <p>Orta faiz hər test üzrə nəticə faizlərinin ədədi ortasıdır.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="leaderboard-heading">
+                    <div>
+                        <h3 id="leaderboardHeading">Cari ayın liderləri</h3>
+                        <p id="leaderboardNotice" aria-live="polite"></p>
+                    </div>
+                    <label class="leaderboard-period">
+                        Dövr
+                        <select id="leaderboardPeriod" onchange="changeLeaderboardPeriod()">
+                            <option value="monthly">Aylıq</option>
+                            <option value="overall">Ümumi</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p id="leaderboardMessage" class="leaderboard-message" aria-live="polite"></p>
+
+                <div class="leaderboard-table-wrap">
+                    <table class="leaderboard-table">
+                        <thead>
+                            <tr>
+                                <th>Sıra</th>
+                                <th>Şagird</th>
+                                <th>Orta nəticə</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboardRows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="studentTestsSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">ŞAGİRD KABİNETİ</span>
+                    <h2>Testlərim</h2>
+                    <p>Müəllimin tərəfindən təqdim olunan testləri burada işləyə bilərsən.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div id="studentTestsList" class="items-grid"></div>
+            </div>
+        </section>
+
+        <section id="studentResultsSection" class="content-section hidden">
+            <div class="page-intro">
+                <div>
+                    <span class="section-label">ŞAGİRD KABİNETİ</span>
+                    <h2>Nəticələrim</h2>
+                    <p>İşlədiyin testlərin nəticələrinə və tarixçənə bax.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div id="studentResultsList" class="items-grid"></div>
+            </div>
+        </section>
+
+    </div>
+</section>
+
+<footer id="about">
+    <a class="logo footer-logo" href="#home">
+        <span class="logo-icon">E</span>
+        <span>Edu<span class="logo-light">Test</span></span>
+    </a>
+    <p>© 2026 EduTest. Bütün hüquqlar qorunur.</p>
+    <p>Öyrən, inkişaf et, uğur qazan.</p>
+</footer>
+
+<script src="sayt.js"></script>
+</body>
+</html>

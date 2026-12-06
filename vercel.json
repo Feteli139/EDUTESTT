@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "builds": [
+    { "src": "server.js", "use": "@vercel/node" },
+    { "src": "sayt.html", "use": "@vercel/static" },
+    { "src": "sayt.css", "use": "@vercel/static" },
+    { "src": "sayt.js", "use": "@vercel/static" },
+    { "src": "favicon.svg", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/api/(.*)", "dest": "/server.js" },
+    { "src": "/", "dest": "/sayt.html" },
+    { "src": "/(.*)", "dest": "/server.js" }
+  ]
+}
