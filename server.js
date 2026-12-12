@@ -2,7 +2,6 @@ const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
 const multer = require("multer");
-const pdfParse = require("pdf-parse");
 const { createClient } = require("@supabase/supabase-js");
 const {
     PDF_CHUNK_SIZE,
@@ -608,6 +607,65 @@ async function getPassages(testId, includeAnswers = false) {
     return result;
 }
 
+function isMissingRelation(error, relationName) {
+    const code = String(error?.code || "");
+    const message = String(error?.message || "");
+    return (
+        code === "42P01" ||
+        code === "PGRST205" ||
+        message.includes(relationName)
+    );
+}
+
+async function getTestQuestionCounts(testIds) {
+    const counts = new Map(testIds.map(id => [String(id), 0]));
+    if (!testIds.length) return counts;
+
+    const [regularRows, passageRows] = await Promise.all([
+        dbAll(() =>
+            supabase.from("edutest_app_questions")
+                .select("test_id")
+                .in("test_id", testIds)
+        ),
+        dbAll(() =>
+            supabase.from("edutest_app_passages")
+                .select("id,test_id")
+                .in("test_id", testIds)
+        ).catch(error => {
+            if (isMissingRelation(error, "edutest_app_passages")) return [];
+            throw error;
+        })
+    ]);
+
+    for (const row of regularRows) {
+        const testId = String(row.test_id);
+        counts.set(testId, (counts.get(testId) || 0) + 1);
+    }
+
+    const passageIds = passageRows.map(passage => passage.id);
+    if (!passageIds.length) return counts;
+
+    const passageQuestionRows = await dbAll(() =>
+        supabase.from("edutest_app_passage_questions")
+            .select("passage_id")
+            .in("passage_id", passageIds)
+    ).catch(error => {
+        if (isMissingRelation(error, "edutest_app_passage_questions")) return [];
+        throw error;
+    });
+
+    const passageTestIds = new Map(
+        passageRows.map(passage => [String(passage.id), String(passage.test_id)])
+    );
+    for (const row of passageQuestionRows) {
+        const testId = passageTestIds.get(String(row.passage_id));
+        if (testId) {
+            counts.set(testId, (counts.get(testId) || 0) + 1);
+        }
+    }
+    return counts;
+}
+
 async function ensureTeacher() {
     const username = String(process.env.TEACHER_USERNAME || "").trim();
     const password = process.env.TEACHER_PASSWORD || "";
@@ -655,15 +713,6 @@ function ensureTeacherInitialized() {
     return teacherInitialization;
 }
 
-app.use(async (req, res, next) => {
-    try {
-        await ensureTeacherInitialized();
-        next();
-    } catch (error) {
-        res.status(500).json({ message: safeError(error) });
-    }
-});
-
 async function createUniqueStudent(full_name, password, grade, teacherId) {
     const passwordHash = hashPassword(password);
 
@@ -699,6 +748,8 @@ async function createUniqueStudent(full_name, password, grade, teacherId) {
 // =====================================================
 
 async function extractPdfPages(buffer) {
+    const pdfParse = require("pdf-parse");
+
     if (typeof pdfParse === "function") {
         const pages = [];
         let pageNumber = 0;
@@ -1266,6 +1317,10 @@ app.post("/api/login", async (req, res) => {
             });
         }
 
+        if (role === "teacher") {
+            await ensureTeacherInitialized();
+        }
+
         const key = String(username).trim();
         let account = null;
 
@@ -1765,38 +1820,39 @@ app.get("/api/tests", auth, async (req, res) => {
         const tests = await db(
             query.order("created_at", { ascending: false })
         );
+        const testIds = tests.map(test => test.id);
+        const questionCountsPromise = getTestQuestionCounts(testIds);
+        const teacherAttemptsPromise =
+            req.user.role === "teacher" && testIds.length
+                ? db(
+                    supabase.from("edutest_app_attempts")
+                        .select("test_id")
+                        .in("test_id", testIds)
+                )
+                : Promise.resolve(null);
+        const [questionCounts, teacherAttempts] = await Promise.all([
+            questionCountsPromise,
+            teacherAttemptsPromise
+        ]);
 
         const output = [];
 
         for (const t of tests) {
-            const questions = await getQuestions(t.id, false);
-            const passages = await getPassages(t.id, false);
-
             if (req.user.role === "student" && !activeTest(t)) {
                 continue;
             }
 
-            const passageQuestionCount = passages.reduce(
-                (count, passage) => count + passage.questions.length,
-                0
-            );
-
             output.push({
                 ...t,
                 status: statusOf(t),
-                question_count: questions.length + passageQuestionCount
+                question_count: questionCounts.get(String(t.id)) || 0
             });
         }
 
         if (req.user.role === "teacher" && output.length) {
-            const attempts = await db(
-                supabase.from("edutest_app_attempts")
-                    .select("test_id")
-                    .in("test_id", output.map(test => test.id))
-            );
             const attemptCounts = new Map();
 
-            for (const attempt of attempts) {
+            for (const attempt of teacherAttempts || []) {
                 const testId = String(attempt.test_id);
                 attemptCounts.set(
                     testId,
