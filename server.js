@@ -1770,15 +1770,21 @@ app.get("/api/tests", auth, async (req, res) => {
 
         for (const t of tests) {
             const questions = await getQuestions(t.id, false);
+            const passages = await getPassages(t.id, false);
 
             if (req.user.role === "student" && !activeTest(t)) {
                 continue;
             }
 
+            const passageQuestionCount = passages.reduce(
+                (count, passage) => count + passage.questions.length,
+                0
+            );
+
             output.push({
                 ...t,
                 status: statusOf(t),
-                question_count: questions.length
+                question_count: questions.length + passageQuestionCount
             });
         }
 
