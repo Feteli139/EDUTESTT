@@ -233,13 +233,17 @@ async function openDashboard() {
 
 async function refreshData() {
     try {
-        const [tests, results] = await Promise.all([
+        const teacher = currentUser?.role === "teacher";
+        const [tests, results, students] = await Promise.all([
             api("/tests"),
-            api("/results")
+            api("/results"),
+            teacher ? api("/students") : Promise.resolve({ students: [] }),
+            loadLeaderboard()
         ]);
 
         allTests = tests.tests || [];
         allResults = results.results || [];
+        allStudents = students.students || [];
 
         // Şagirdin yarımçıq qalmış aktiv testi varsa, avtomatik davam etdir.
         if (
@@ -257,14 +261,6 @@ async function refreshData() {
             }
         }
 
-        if (currentUser?.role === "teacher") {
-            const students = await api("/students");
-            allStudents = students.students || [];
-        } else {
-            allStudents = [];
-        }
-
-        await loadLeaderboard();
         renderAll();
 
     } catch (error) {
@@ -347,9 +343,67 @@ function renderAll() {
     renderStudents();
     renderTests();
     renderResults();
+    renderRecentActivity();
     renderStudentResults();
     renderStudentTests();
     renderLeaderboard();
+}
+
+function renderRecentActivity() {
+    const container = $("recentActivity");
+    if (!container) return;
+
+    const recent = allResults
+        .slice()
+        .sort((left, right) => {
+            const leftDate = new Date(
+                left.created_at || left.started_at || 0
+            ).getTime();
+            const rightDate = new Date(
+                right.created_at || right.started_at || 0
+            ).getTime();
+
+            return (Number.isFinite(rightDate) ? rightDate : 0) -
+                (Number.isFinite(leftDate) ? leftDate : 0);
+        })
+        .slice(0, 5);
+
+    if (!recent.length) {
+        container.innerHTML =
+            '<p class="empty-state">Hələ fəaliyyət yoxdur.</p>';
+        return;
+    }
+
+    container.innerHTML = recent.map(result => {
+        const date = new Date(
+            result.created_at || result.started_at || ""
+        );
+        const dateText = Number.isFinite(date.getTime())
+            ? date.toLocaleString("az-AZ", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit"
+            })
+            : "";
+
+        return `
+            <article class="activity-item">
+                <div class="activity-item-info">
+                    <strong>${escapeHTML(result.student_name || "Şagird")}</strong>
+                    <span>${escapeHTML(result.test_title || "Test")}</span>
+                </div>
+                <div class="activity-item-meta">
+                    <strong>${escapeHTML(result.score ?? 0)} / ${escapeHTML(result.total ?? 0)}</strong>
+                    ${
+                        dateText
+                            ? `<time datetime="${escapeHTML(date.toISOString())}">${escapeHTML(dateText)}</time>`
+                            : ""
+                    }
+                </div>
+            </article>
+        `;
+    }).join("");
 }
 
 /* =========================
