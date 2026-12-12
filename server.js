@@ -31,7 +31,7 @@ const MAX_PDF_PAGES = 500;
 const PDF_AI_CONCURRENCY = 1;
 const SESSION_TTL_SECONDS = 24 * 60 * 60;
 
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "5mb" }));
 app.use(express.static(__dirname));
 
 // Əsas səhifə
@@ -262,6 +262,120 @@ function validateQuestions(list) {
     });
 }
 
+function validatePassages(passages) {
+    if (!Array.isArray(passages) || passages.length < 1 || passages.length > 30) {
+        throw new Error("Ən azı bir mətn əlavə et; mətn sayı 30-u keçə bilməz.");
+    }
+
+    return passages.map((passage, passageIndex) => {
+        const title = String(passage.title || "").trim();
+        const content = String(passage.content || "").trim();
+        const imageUrl = String(passage.image_url || passage.imageUrl || "").trim();
+
+        if (!title) {
+            throw new Error(`${passageIndex + 1}-ci mətnin başlığı boşdur.`);
+        }
+        if (!content) {
+            throw new Error(`${passageIndex + 1}-ci mətnin məzmunu boşdur.`);
+        }
+        if (imageUrl.length > 1500000) {
+            throw new Error("Mətn şəkli 1 MB-dan böyük ola bilməz.");
+        }
+        if (
+            imageUrl &&
+            !/^https?:\/\//i.test(imageUrl) &&
+            !/^data:image\/(png|jpeg|webp);base64,/i.test(imageUrl)
+        ) {
+            throw new Error("Mətn şəkli yalnız http(s) ünvanı və ya PNG/JPEG/WebP faylı ola bilər.");
+        }
+
+        const questions = Array.isArray(passage.questions) ? passage.questions : [];
+        if (!questions.length || questions.length > 30) {
+            throw new Error(`${passageIndex + 1}-ci mətn üçün 1–30 sual əlavə et.`);
+        }
+
+        const normalizedQuestions = questions.map((question, questionIndex) => {
+            const questionText = String(
+                question.text || question.question_text || ""
+            ).trim();
+            const questionType = String(
+                question.type || question.question_type || "mcq"
+            ).trim();
+            const points = Number(question.points);
+
+            if (!questionText) {
+                throw new Error(
+                    `${passageIndex + 1}-ci mətnin ${questionIndex + 1}-ci sualı boşdur.`
+                );
+            }
+            if (!Number.isFinite(points) || points < 0.01 || points > 100) {
+                throw new Error(
+                    `${passageIndex + 1}-ci mətnin ${questionIndex + 1}-ci sualı üçün bal 0.01–100 arasında olmalıdır.`
+                );
+            }
+
+            if (questionType === "open") {
+                const correctAnswer = String(
+                    question.correct_answer || question.expected_answer || ""
+                ).trim();
+                if (!correctAnswer || correctAnswer.length > 4000) {
+                    throw new Error(
+                        `${passageIndex + 1}-ci mətnin ${questionIndex + 1}-ci açıq sualına etalon cavab yaz.`
+                    );
+                }
+                return {
+                    question_text: questionText,
+                    question_type: "open",
+                    options: null,
+                    correct_answer: correctAnswer,
+                    points
+                };
+            }
+
+            if (questionType !== "mcq" && questionType !== "choice") {
+                throw new Error("Mətn sualının növü mcq və ya open olmalıdır.");
+            }
+
+            const options = Array.isArray(question.options)
+                ? question.options.map(option => String(option).trim())
+                : [];
+            if (options.length < 2 || options.length > 6 || options.some(option => !option)) {
+                throw new Error(
+                    `${passageIndex + 1}-ci mətnin ${questionIndex + 1}-ci sualında 2–6 doldurulmuş variant olmalıdır.`
+                );
+            }
+
+            let correctAnswer = String(question.correct_answer || "").trim();
+            if (!correctAnswer) {
+                const correctIndex = Number(question.correct);
+                if (Number.isInteger(correctIndex) && correctIndex >= 0 && correctIndex < options.length) {
+                    correctAnswer = options[correctIndex];
+                }
+            }
+            if (!correctAnswer || !options.includes(correctAnswer)) {
+                throw new Error(
+                    `${passageIndex + 1}-ci mətnin ${questionIndex + 1}-ci sualının düzgün cavabını seç.`
+                );
+            }
+
+            return {
+                question_text: questionText,
+                question_type: "mcq",
+                options,
+                correct_answer: correctAnswer,
+                points
+            };
+        });
+
+        return {
+            title,
+            content,
+            image_url: imageUrl || null,
+            questions: normalizedQuestions
+        };
+    });
+}
+
 function isOpenQuestion(question) {
     return question.type === "open" ||
         (
@@ -411,6 +525,87 @@ async function getQuestions(testId, includeAnswers = false) {
             options: includeAnswers ? question.options : []
         };
     });
+}
+
+async function getPassages(testId, includeAnswers = false) {
+    let passages;
+    try {
+        passages = await db(
+            supabase.from("edutest_app_passages")
+                .select("id,title,content,image_url,sort_order")
+                .eq("test_id", testId)
+                .order("sort_order")
+        );
+    } catch (error) {
+        const code = String(error?.code || "");
+        const message = String(error?.message || "");
+        if (
+            code === "42P01" ||
+            code === "PGRST205" ||
+            message.includes("edutest_app_passages")
+        ) {
+            return [];
+        }
+        throw error;
+    }
+
+    const result = [];
+    for (const passage of passages) {
+        let questions;
+        try {
+            questions = await db(
+                supabase.from("edutest_app_passage_questions")
+                    .select(
+                        includeAnswers
+                            ? "id,question_text,question_type,options,correct_answer,points,sort_order"
+                            : "id,question_text,question_type,options,points,sort_order"
+                    )
+                    .eq("passage_id", passage.id)
+                    .order("sort_order")
+            );
+        } catch (error) {
+            const code = String(error?.code || "");
+            const message = String(error?.message || "");
+            if (
+                code === "42P01" ||
+                code === "PGRST205" ||
+                message.includes("edutest_app_passage_questions")
+            ) {
+                questions = [];
+            } else {
+                throw error;
+            }
+        }
+
+        result.push({
+            ...passage,
+            questions: questions.map(question => {
+                if (question.question_type === "open") {
+                    return {
+                        id: question.id,
+                        question_text: question.question_text,
+                        question_type: "open",
+                        options: null,
+                        correct_answer: includeAnswers
+                            ? question.correct_answer
+                            : undefined,
+                        points: Number(question.points)
+                    };
+                }
+                return {
+                    id: question.id,
+                    question_text: question.question_text,
+                    question_type: "mcq",
+                    options: question.options || [],
+                    correct_answer: includeAnswers
+                        ? question.correct_answer
+                        : undefined,
+                    points: Number(question.points)
+                };
+            })
+        });
+    }
+    return result;
 }
 
 async function ensureTeacher() {
@@ -743,6 +938,90 @@ async function groqJson(prompt, systemPrompt, options = {}) {
 }
 
 // =====================================================
+// MƏTNƏ GÖRƏ AI İLƏ MƏTN VƏ SUAL YARATMA
+// =====================================================
+
+app.post("/api/ai/generate-passage", auth, teacherOnly, async (req, res) => {
+    try {
+        const topic = String(req.body?.topic || "").trim();
+        const grade = Number(req.body?.grade);
+        const language = String(req.body?.language || "az").trim();
+        const length = String(req.body?.length || "medium").trim();
+        const count = Number(req.body?.count);
+        const questionType = String(req.body?.questionType || "mixed").trim();
+
+        if (!topic) return res.status(400).json({ message: "Mövzunu yaz." });
+        if (!Number.isInteger(grade) || grade < 0 || grade > 11) {
+            return res.status(400).json({ message: "Sinif səviyyəsi 0–11 arasında olmalıdır." });
+        }
+        if (!["az", "en"].includes(language)) {
+            return res.status(400).json({ message: "Mətn dili düzgün deyil." });
+        }
+        if (!["short", "medium", "long"].includes(length)) {
+            return res.status(400).json({ message: "Mətn uzunluğu düzgün deyil." });
+        }
+        if (!Number.isInteger(count) || count < 1 || count > 30) {
+            return res.status(400).json({ message: "Sual sayı 1–30 arasında olmalıdır." });
+        }
+        if (!["choice", "open", "mixed"].includes(questionType)) {
+            return res.status(400).json({ message: "Sual növü düzgün deyil." });
+        }
+
+        const gradeLabel = grade === 0 ? "məktəbəqədər hazırlıq" : `${grade}-ci sinif`;
+        const lengthText = {
+            short: "təxminən 180–300 söz",
+            medium: "təxminən 300–600 söz",
+            long: "təxminən 600–900 söz"
+        }[length];
+        const typeText = {
+            choice: "bütün suallar qapalı (mcq) olsun",
+            open: "bütün suallar açıq olsun",
+            mixed: "qapalı və açıq suallar qarışıq olsun"
+        }[questionType];
+
+        const systemPrompt = `
+Sən Azərbaycan təhsil sisteminə uyğun orijinal oxu mətnləri və suallar yaradan müəllimsən.
+Mətn: ${language === "az" ? "Azərbaycan dilində" : "İngilis dilində"}.
+Hədəf səviyyəsi: ${gradeLabel}.
+Mətn uzunluğu: ${lengthText}.
+Yeni, plagiarizmdan azad, uyğun və faktiki cəhətdən dəqiq mətn yaz.
+Sual növü: ${typeText}.
+Qapalı suallarda 2–6 cavab variantı, yalnız bir düzgün cavab olsun.
+Düzgün cavab "correct_answer" sahəsində variantın tam mətni olsun.
+Açıq suallarda "correct_answer" sahəsində qısa etalon cavab olsun.
+Hər suala 0.01–100 arasında ədədi "points" təyin et.
+Dəqiq ${count} sual yarat.
+
+Yalnız JSON qaytar:
+{"title":"Mətn başlığı","content":"Mətn","questions":[{"question_text":"Sual","question_type":"mcq","options":["A","B"],"correct_answer":"A","points":1},{"question_text":"Açıq sual","question_type":"open","options":null,"correct_answer":"Etalon cavab","points":2}]}
+`;
+
+        const data = await groqJson(
+            `Mövzu: ${topic}`,
+            systemPrompt,
+            { maxTokens: length === "long" ? 8192 : 6144 }
+        );
+
+        if (!data.title || !data.content || !Array.isArray(data.questions)) {
+            return res.status(502).json({ message: "AI düzgün mətn və sual formatı qaytarmadı." });
+        }
+        if (data.questions.length !== count) {
+            return res.status(502).json({ message: `AI ${count} əvəzinə ${data.questions.length} sual qaytardı.` });
+        }
+
+        const passage = validatePassages([{
+            title: data.title,
+            content: data.content,
+            questions: data.questions
+        }])[0];
+
+        res.json({ success: true, passage });
+    } catch (e) {
+        res.status(502).json({ message: safeError(e) });
+    }
+});
+
+// =====================================================
 // PDF-DƏN MÖVCUD SUALLARI KÖÇÜRMƏ
 // =====================================================
 
@@ -815,6 +1094,70 @@ Yalnız JSON qaytar:
     }
 
     return allQuestions;
+}
+
+async function gradePassageOpenAnswers(passages, answers) {
+    const submissions = [];
+    const snapshots = [];
+
+    for (const passage of passages) {
+        for (const question of passage.questions) {
+            if (question.question_type !== "open") continue;
+            const key = `${passage.id}:${question.id}`;
+            const response = typeof answers[key] === "string"
+                ? answers[key].trim()
+                : "";
+            submissions.push({
+                key,
+                question: question.question_text,
+                expected_answer: question.correct_answer,
+                student_answer: response
+            });
+            snapshots.push({
+                key,
+                type: "open",
+                passage_id: passage.id,
+                question_id: question.id,
+                passage_title: passage.title,
+                question_text: question.question_text,
+                expected_answer: question.correct_answer,
+                response,
+                is_correct: false,
+                graded_by: "AI",
+                points: Number(question.points)
+            });
+        }
+    }
+
+    if (!submissions.length) return snapshots;
+
+    const aiSubmissions = submissions.filter(item => item.student_answer);
+    if (!aiSubmissions.length) return snapshots;
+
+    const data = await groqJson(
+        `Aşağıdakı cavabları qiymətləndir:\n${JSON.stringify(aiSubmissions)}`,
+        `Sən Azərbaycan dilində cavabları qiymətləndirən müəllimsən.
+Eyni məna və əsas faktlar varsa düzgün say. Qismən bal yoxdur.
+Yalnız JSON qaytar: {"grades":[{"key":"passageId:questionId","correct":true}]}`,
+        { maxTokens: 4096, maxRetries: 1, timeoutMs: 60000 }
+    );
+
+    if (!Array.isArray(data.grades)) {
+        throw new Error("AI mətn üzrə açıq sualları qiymətləndirə bilmədi.");
+    }
+
+    const gradeMap = new Map();
+    for (const grade of data.grades) {
+        if (typeof grade.key !== "string" || typeof grade.correct !== "boolean") {
+            throw new Error("AI mətn üzrə açıq suallar üçün düzgün JSON qaytarmadı.");
+        }
+        gradeMap.set(grade.key, grade.correct);
+    }
+
+    return snapshots.map(snapshot => ({
+        ...snapshot,
+        is_correct: gradeMap.get(snapshot.key) === true
+    }));
 }
 
 async function gradeOpenAnswers(questions, answers) {
@@ -1585,12 +1928,14 @@ app.post("/api/tests/:id/start", auth, async (req, res) => {
         }
 
         const questions = await getQuestions(test.id, false);
+        const passages = await getPassages(test.id, false);
 
         res.json({
             test: {
                 ...test,
                 status: statusOf(test),
-                questions
+                questions,
+                passages
             },
             attempt
         });
@@ -1600,7 +1945,7 @@ app.post("/api/tests/:id/start", auth, async (req, res) => {
 });
 
 // =====================================================
-// TAB DƏYİŞMƏ POZUNTUSU
+// TEST QAYDA POZUNTUSU
 // =====================================================
 
 app.post("/api/tests/:id/violation", auth, async (req, res) => {
@@ -1671,7 +2016,13 @@ app.post("/api/tests", auth, teacherOnly, async (req, res) => {
     try {
         const title = String(req.body?.title || "").trim();
         const duration = req.body?.duration_minutes;
-        const questions = validateQuestions(req.body?.questions);
+        const passagesRequested = Array.isArray(req.body?.passages);
+        const questions = passagesRequested
+            ? []
+            : validateQuestions(req.body?.questions);
+        const passages = passagesRequested
+            ? validatePassages(req.body.passages)
+            : [];
 
         if (!title) {
             return res.status(400).json({
@@ -1713,9 +2064,44 @@ app.post("/api/tests", auth, teacherOnly, async (req, res) => {
             position: index + 1
         }));
 
-        await db(
-            supabase.from("edutest_app_questions").insert(rows)
-        );
+        if (rows.length) {
+            await db(
+                supabase.from("edutest_app_questions").insert(rows)
+            );
+        }
+
+        if (passages.length) {
+            for (let passageIndex = 0; passageIndex < passages.length; passageIndex++) {
+                const passage = passages[passageIndex];
+                const savedPassage = await db(
+                    supabase.from("edutest_app_passages")
+                        .insert({
+                            test_id: test.id,
+                            title: passage.title,
+                            content: passage.content,
+                            image_url: passage.image_url,
+                            sort_order: passageIndex
+                        })
+                        .select("id")
+                        .single()
+                );
+
+                const passageQuestionRows = passage.questions.map((question, questionIndex) => ({
+                    passage_id: savedPassage.id,
+                    question_text: question.question_text,
+                    question_type: question.question_type,
+                    options: question.options,
+                    correct_answer: question.correct_answer,
+                    points: question.points,
+                    sort_order: questionIndex
+                }));
+
+                await db(
+                    supabase.from("edutest_app_passage_questions")
+                        .insert(passageQuestionRows)
+                );
+            }
+        }
 
         res.json({ success: true, test });
     } catch (e) {
@@ -1791,6 +2177,11 @@ app.delete("/api/tests/:id", auth, teacherOnly, async (req, res) => {
         );
         await db(
             supabase.from("edutest_app_questions")
+                .delete()
+                .eq("test_id", test.id)
+        );
+        await db(
+            supabase.from("edutest_app_passages")
                 .delete()
                 .eq("test_id", test.id)
         );
@@ -1890,12 +2281,23 @@ app.post("/api/tests/:id/submit", auth, async (req, res) => {
         }
 
         const questions = await getQuestions(test.id, true);
+        const passages = await getPassages(test.id, true);
 
         const answers = Array.isArray(req.body?.answers)
             ? req.body.answers
             : [];
+        const passageAnswers = req.body?.passageAnswers &&
+            typeof req.body.passageAnswers === "object"
+            ? req.body.passageAnswers
+            : {};
 
-        const total = questions.length;
+        let total = questions.length;
+        for (const passage of passages) {
+            for (const question of passage.questions) {
+                total += Number(question.points);
+            }
+        }
+        total = Math.round((total + Number.EPSILON) * 100) / 100;
         const is_flagged = violations >= 2 || timedOut || forced;
 
         const { normalizedAnswers } = scoreAnswers(questions, answers);
@@ -1906,11 +2308,89 @@ app.post("/api/tests/:id/submit", auth, async (req, res) => {
             });
         }
 
+        if (!forced) {
+            for (const passage of passages) {
+                for (const question of passage.questions) {
+                    const key = `${passage.id}:${question.id}`;
+                    if (
+                        typeof passageAnswers[key] !== "string" ||
+                        !passageAnswers[key].trim()
+                    ) {
+                        return res.status(400).json({
+                            message: "Bütün mətn üzrə sualları cavablandır."
+                        });
+                    }
+                }
+            }
+        }
+
         const gradedAnswers = await gradeOpenAnswers(
             questions,
             normalizedAnswers
         );
-        const { score } = scoreAnswers(questions, gradedAnswers, true);
+        const regularScore = scoreAnswers(
+            questions,
+            gradedAnswers,
+            true
+        ).score;
+
+        let passageScore = 0;
+        const passageOpenSnapshots = await gradePassageOpenAnswers(
+            passages,
+            passageAnswers
+        );
+        const passageOpenMap = new Map(
+            passageOpenSnapshots.map(snapshot => [snapshot.key, snapshot])
+        );
+        const passageAnswerSnapshots = [];
+
+        for (const passage of passages) {
+            for (const question of passage.questions) {
+                const key = `${passage.id}:${question.id}`;
+                if (question.question_type === "open") {
+                    const snapshot = passageOpenMap.get(key) || {
+                        type: "open",
+                        question_text: question.question_text,
+                        expected_answer: question.correct_answer,
+                        response: "",
+                        is_correct: false,
+                        graded_by: "AI",
+                        points: Number(question.points)
+                    };
+                    if (snapshot.is_correct) {
+                        passageScore += Number(question.points);
+                    }
+                    passageAnswerSnapshots.push(snapshot);
+                    continue;
+                }
+
+                const selectedAnswer = typeof passageAnswers[key] === "string"
+                    ? passageAnswers[key]
+                    : null;
+                const isCorrect = selectedAnswer !== null &&
+                    selectedAnswer === String(question.correct_answer);
+                if (isCorrect) {
+                    passageScore += Number(question.points);
+                }
+                passageAnswerSnapshots.push({
+                    type: "choice",
+                    passage_id: passage.id,
+                    question_id: question.id,
+                    passage_title: passage.title,
+                    question_text: question.question_text,
+                    options: question.options,
+                    correct_answer: question.correct_answer,
+                    selected_answer: selectedAnswer,
+                    is_correct: isCorrect,
+                    graded_by: "Avtomatik",
+                    points: Number(question.points)
+                });
+            }
+        }
+
+        const score = Math.round(
+            (regularScore + passageScore + Number.EPSILON) * 100
+        ) / 100;
         const answerSnapshots = questions.map((question, index) => {
             if (isOpenQuestion(question)) {
                 return gradedAnswers[index];
@@ -1930,6 +2410,7 @@ app.post("/api/tests/:id/submit", auth, async (req, res) => {
                 graded_by: "Avtomatik"
             };
         });
+        answerSnapshots.push(...passageAnswerSnapshots);
 
         const time_taken_seconds = Math.max(
             0,
@@ -2001,13 +2482,67 @@ app.get("/api/results/:id/review", auth, async (req, res) => {
             ? await getQuestions(testId, true)
             : [];
         const answers = Array.isArray(result.answers) ? result.answers : [];
+        const regularItems = buildResultReviewItems(
+            questions,
+            answers.filter(answer => !answer?.passage_id),
+            OPEN_ANSWER_MARKER
+        );
+        const passageAnswers = answers
+            .map((answer, answerIndex) => ({ answer, answerIndex }))
+            .filter(entry => entry.answer?.passage_id);
+        const passages = testId ? await getPassages(testId, true) : [];
+        const passageMap = new Map(
+            passages.map(passage => [String(passage.id), passage])
+        );
+        const passageItems = passageAnswers.map(({ answer, answerIndex }) => {
+            const passage = passageMap.get(String(answer.passage_id));
+            const question = passage?.questions.find(
+                item => String(item.id) === String(answer.question_id)
+            );
+            const isOpen = answer.type === "open";
+            return {
+                index: answerIndex,
+                type: isOpen ? "open" : "choice",
+                passage_id: answer.passage_id,
+                passage_title: answer.passage_title || passage?.title || "Mətn",
+                passage_content: passage?.content || answer.passage_content || "",
+                passage_image_url: passage?.image_url || null,
+                question_text: answer.question_text ||
+                    question?.question_text ||
+                    "Sual mətni saxlanmayıb.",
+                expected_answer: isOpen
+                    ? answer.expected_answer || question?.correct_answer || ""
+                    : undefined,
+                response: isOpen ? String(answer.response || "") : undefined,
+                options: Array.isArray(answer.options)
+                    ? answer.options
+                    : question?.options || [],
+                correct_answer: answer.correct_answer ??
+                    question?.correct_answer ??
+                    null,
+                selected_answer: answer.selected_answer ?? null,
+                is_correct: Boolean(answer.is_correct),
+                graded_by: answer.graded_by || "AI",
+                points: Number(answer.points || question?.points || 1)
+            };
+        });
 
         res.json({
-            items: buildResultReviewItems(
-                questions,
-                answers,
-                OPEN_ANSWER_MARKER
-            ),
+            items: [
+                ...regularItems,
+                ...passageItems
+            ],
+            passages: [...new Map(
+                passageItems.map(item => [
+                    String(item.passage_id),
+                    {
+                        id: item.passage_id,
+                        title: item.passage_title,
+                        content: item.passage_content,
+                        image_url: item.passage_image_url
+                    }
+                ])
+            ).values()],
             score: result.score,
             total: result.total
         });
@@ -2089,6 +2624,11 @@ async function updateResultAnswer(req, res) {
             : [];
         const previousAnswer = answers[index];
         const testId = result.test_id_snapshot || result.test_id;
+        const isPassageAnswer = Boolean(
+            previousAnswer &&
+            typeof previousAnswer === "object" &&
+            previousAnswer.passage_id
+        );
         const questions = testId
             ? await getQuestions(testId, true)
             : [];
@@ -2104,7 +2644,15 @@ async function updateResultAnswer(req, res) {
                 correct_answer: previousAnswer.correct_answer
             }
             : null;
-        const question = questions[index] || answerSnapshot;
+        const question = isPassageAnswer
+            ? {
+                type: previousAnswer.type,
+                question_text: previousAnswer.question_text,
+                expected_answer: previousAnswer.expected_answer,
+                options: previousAnswer.options,
+                correct_answer: previousAnswer.correct_answer
+            }
+            : questions[index] || answerSnapshot;
 
         if (!question || index >= Number(result.total || 0)) {
             return res.status(404).json({
@@ -2138,16 +2686,22 @@ async function updateResultAnswer(req, res) {
                 reviewed_at: new Date().toISOString()
             };
         } else {
-            const selectedAnswer = Number.isInteger(previousAnswer)
-                ? previousAnswer
-                : Number.isInteger(previousAnswer?.selected_answer)
+            const selectedAnswer = isPassageAnswer
+                ? (typeof previousAnswer.selected_answer === "string"
                     ? previousAnswer.selected_answer
-                    : null;
+                    : null)
+                : Number.isInteger(previousAnswer)
+                    ? previousAnswer
+                    : Number.isInteger(previousAnswer?.selected_answer)
+                        ? previousAnswer.selected_answer
+                        : null;
 
             if (
                 selectedAnswer === null ||
-                selectedAnswer < 0 ||
-                selectedAnswer >= question.options.length
+                (
+                    !isPassageAnswer &&
+                    (selectedAnswer < 0 || selectedAnswer >= question.options.length)
+                )
             ) {
                 return res.status(409).json({
                     message: "Cavab verilməmiş suala qiymət düzəlişi etmək olmaz."
@@ -2156,8 +2710,11 @@ async function updateResultAnswer(req, res) {
 
             previousCorrect = typeof previousAnswer?.is_correct === "boolean"
                 ? previousAnswer.is_correct
-                : selectedAnswer === Number(question.correct_answer);
+                : isPassageAnswer
+                    ? selectedAnswer === String(question.correct_answer)
+                    : selectedAnswer === Number(question.correct_answer);
             answer = {
+                ...(isPassageAnswer ? previousAnswer : {}),
                 type: "choice",
                 question_text: question.question_text,
                 selected_answer: selectedAnswer,
@@ -2169,11 +2726,19 @@ async function updateResultAnswer(req, res) {
 
         answers[index] = answer;
 
-        const score = adjustScoreForOpenAnswer(
-            result.score,
-            result.total,
-            previousCorrect,
-            isCorrect
+        const points = isPassageAnswer
+            ? Number(previousAnswer.points || 1)
+            : 1;
+        const score = Math.max(
+            0,
+            Math.min(
+                Number(result.total || 0),
+                Math.round((
+                    Number(result.score || 0) +
+                    (Number(isCorrect) - Number(previousCorrect)) * points +
+                    Number.EPSILON
+                ) * 100) / 100
+            )
         );
         const updated = await db(
             supabase.from("edutest_app_results")
