@@ -432,6 +432,97 @@
                         </div>
                     </div>
 
+                    <div class="field-group test-format-picker">
+                        <label>Test formatı</label>
+                        <div class="format-options">
+                            <label>
+                                <input type="radio" name="testFormat" value="regular" checked onchange="changeTestFormat(this.value)">
+                                📝 Adi suallar
+                            </label>
+                            <label>
+                                <input type="radio" name="testFormat" value="passage" onchange="changeTestFormat(this.value)">
+                                📖 Mətn üzrə suallar
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="passageTestBuilder" class="hidden">
+                        <div class="question-header">
+                            <div>
+                                <h3>Mətnlər və suallar</h3>
+                                <p>Bir testə bir neçə mətn, hər mətnə 1–30 sual əlavə edə bilərsən.</p>
+                            </div>
+                            <button class="secondary-btn" type="button" onclick="addPassage()">+ Mətn əlavə et</button>
+                        </div>
+
+                        <div id="passagesContainer"></div>
+
+                        <details class="ai-box" id="passageAiBox">
+                            <summary class="ai-heading">
+                                <div class="ai-icon">✦</div>
+                                <div>
+                                    <span class="section-label">AI KÖMƏKÇİSİ</span>
+                                    <h3>AI ilə mətn və suallar yarat</h3>
+                                </div>
+                            </summary>
+                            <div class="ai-tools-content">
+                                <div class="field-group">
+                                    <label for="passageAiTopic">Mövzu</label>
+                                    <input id="passageAiTopic" type="text" placeholder="Məsələn: Ekosistem və biomüxtəliflik">
+                                </div>
+                                <div class="form-grid">
+                                    <div class="field-group">
+                                        <label for="passageAiGrade">Sinif səviyyəsi</label>
+                                        <select id="passageAiGrade">
+                                            <option value="0">Məktəbəqədər hazırlıq</option>
+                                            <option value="1">1-ci sinif</option>
+                                            <option value="2">2-ci sinif</option>
+                                            <option value="3">3-cü sinif</option>
+                                            <option value="4">4-cü sinif</option>
+                                            <option value="5">5-ci sinif</option>
+                                            <option value="6">6-cı sinif</option>
+                                            <option value="7">7-ci sinif</option>
+                                            <option value="8">8-ci sinif</option>
+                                            <option value="9">9-cu sinif</option>
+                                            <option value="10">10-cu sinif</option>
+                                            <option value="11">11-ci sinif</option>
+                                        </select>
+                                    </div>
+                                    <div class="field-group">
+                                        <label for="passageAiLanguage">Mətn dili</label>
+                                        <select id="passageAiLanguage">
+                                            <option value="az" selected>Azərbaycan dili</option>
+                                            <option value="en">İngilis dili</option>
+                                        </select>
+                                    </div>
+                                    <div class="field-group">
+                                        <label for="passageAiLength">Mətn uzunluğu</label>
+                                        <select id="passageAiLength">
+                                            <option value="short">Qısa</option>
+                                            <option value="medium" selected>Orta</option>
+                                            <option value="long">Uzun</option>
+                                        </select>
+                                    </div>
+                                    <div class="field-group">
+                                        <label for="passageAiCount">Sual sayı (1–30)</label>
+                                        <input id="passageAiCount" type="number" min="1" max="30" value="10">
+                                    </div>
+                                    <div class="field-group">
+                                        <label for="passageAiType">Sual növü</label>
+                                        <select id="passageAiType">
+                                            <option value="mixed" selected>Qarışıq</option>
+                                            <option value="choice">Qapalı</option>
+                                            <option value="open">Açıq</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button id="passageAiGenerateButton" class="primary-btn" type="button">✦ Mətn və suallar yarat</button>
+                                <p id="passageAiMessage" class="form-message" role="status" aria-live="polite"></p>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div id="regularTestBuilder">
                     <div class="question-header">
                         <div>
                             <h3>Test sualları</h3>
@@ -507,6 +598,7 @@
                             <small class="ai-note">PDF-də olmayan sual yaradılmır. Hazır açıq və qapalı suallar olduğu kimi köçürülür; AI cavab açarını tapır və ya sualı həll edir, açıq sual üçün etalon cavab çıxarır. Əmin olmadığı cavabları dərc etməzdən əvvəl redaktorda yoxla.</small>
                         </div>
                     </details>
+                    </div>
 
                     <button class="primary-btn publish-create-btn" onclick="createTest()">
                         Testi yadda saxla <span>→</span>
