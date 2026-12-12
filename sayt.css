@@ -2850,3 +2850,129 @@ body {
         flex: 1;
     }
 }
+
+.test-format-picker {
+    margin: 18px 0;
+}
+
+.format-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.format-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.format-options input {
+    width: auto;
+    height: auto;
+}
+
+.passage-card,
+.passage-question-card {
+    margin-bottom: 14px;
+}
+
+.passage-card textarea,
+.passage-card input,
+.passage-question-card textarea,
+.passage-question-card input,
+.passage-question-card select {
+    width: 100%;
+}
+
+.passage-option-toolbar {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.passage-reading-card {
+    margin: 18px 0 28px;
+    padding: clamp(18px, 3vw, 28px);
+    border: 1px solid #e5e8f4;
+    border-radius: 18px;
+    background: #fff;
+}
+
+.passage-reading-card h2 {
+    margin-bottom: 16px;
+    color: var(--navy);
+}
+
+.passage-image-preview {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    margin: 0 auto 18px;
+    border-radius: 14px;
+    object-fit: contain;
+}
+
+.passage-reading-content {
+    max-height: none;
+    margin-bottom: 22px;
+    color: #30364c;
+    font-family: Inter, sans-serif;
+    font-size: 16px;
+    line-height: 1.85;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.passage-reading-questions .question-card {
+    margin-top: 12px;
+}
+
+.passage-question-points {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--primary);
+    font-weight: 800;
+}
+
+.review-passage {
+    margin: 0 0 20px;
+    padding: clamp(18px, 3vw, 28px);
+    border: 1px solid #dfe4f2;
+    border-left: 4px solid var(--primary);
+    border-radius: 16px;
+    background: linear-gradient(135deg, #f8f8ff, #fff);
+}
+
+.review-passage h2 {
+    margin: 8px 0 14px;
+    color: var(--navy);
+}
+
+@media (max-width: 600px) {
+    .format-options,
+    .passage-option-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        flex-direction: column;
+    }
+
+    .passage-reading-card {
+        padding: 14px;
+        border-radius: 14px;
+    }
+
+    .review-passage {
+        padding: 14px;
+    }
+
+    .passage-reading-content {
+        font-size: 15px;
+        line-height: 1.75;
+    }
+}
