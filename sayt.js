@@ -14,6 +14,7 @@ let leaderboardCurrentRank = null;
 let leaderboardRequestId = 0;
 
 let questionCount = 0;
+let passageCount = 0;
 let currentTest = null;
 
 let testSubmitting = false;
@@ -955,6 +956,209 @@ function collectQuestions() {
 }
 
 /* =========================
+   MƏTN ÜZRƏ TEST YARATMA
+========================= */
+
+function changeTestFormat(format) {
+    $("regularTestBuilder")?.classList.toggle("hidden", format === "passage");
+    $("passageTestBuilder")?.classList.toggle("hidden", format !== "passage");
+}
+
+function addPassage(data = {}) {
+    const container = $("passagesContainer");
+    if (!container) return;
+
+    const id = ++passageCount;
+    const card = document.createElement("div");
+    card.className = "item-card passage-card";
+    card.id = `passage-${id}`;
+    card.innerHTML = `
+        <div class="question-header">
+            <h3>Mətn ${id}</h3>
+            <button class="delete-btn" type="button" onclick="removePassage(${id})">🗑 Sil</button>
+        </div>
+        <div class="field-group">
+            <label>Başlıq</label>
+            <input class="passage-title" type="text" maxlength="500" value="${escapeHTML(data.title || "")}" placeholder="Mətnin başlığı">
+        </div>
+        <div class="field-group">
+            <label>Mətn</label>
+            <textarea class="passage-content" rows="12" maxlength="30000" placeholder="Mətni burada yaz...">${escapeHTML(data.content || "")}</textarea>
+        </div>
+        <div class="field-group">
+            <label>Şəkil ünvanı (URL, istəyə bağlı)</label>
+            <input class="passage-image" type="url" maxlength="4000" value="${escapeHTML(data.image_url || "")}" placeholder="https://...">
+        </div>
+        <div class="field-group">
+            <label>Şəkil faylı (maksimum 1 MB)</label>
+            <input class="passage-image-file" type="file" accept="image/png,image/jpeg,image/webp">
+        </div>
+        <div class="question-header">
+            <h4>Mətn sualları</h4>
+            <button class="secondary-btn" type="button" onclick="addPassageQuestion(${id})">+ Sual əlavə et</button>
+        </div>
+        <div class="passage-questions"></div>
+    `;
+    container.appendChild(card);
+
+    const questions = Array.isArray(data.questions) ? data.questions : [];
+    questions.forEach(question => addPassageQuestion(id, question));
+}
+
+function removePassage(id) {
+    $(`passage-${id}`)?.remove();
+}
+
+function addPassageQuestion(passageId, data = {}) {
+    const passage = $(`passage-${passageId}`);
+    const container = passage?.querySelector(".passage-questions");
+    if (!container) return;
+
+    const id = `p${passageId}-q${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const type = data.question_type === "open" || data.type === "open" ? "open" : "mcq";
+    const options = Array.isArray(data.options) ? data.options : ["", ""];
+    const points = Number(data.points) || 1;
+    const correct = data.correct_answer || "";
+    const card = document.createElement("div");
+    card.className = "item-card passage-question-card";
+    card.dataset.questionId = id;
+    card.dataset.questionType = type;
+    card.innerHTML = `
+        <div class="question-header">
+            <label>Sual növü
+                <select class="passage-question-type" onchange="changePassageQuestionType(this)">
+                    <option value="mcq" ${type === "mcq" ? "selected" : ""}>Qapalı</option>
+                    <option value="open" ${type === "open" ? "selected" : ""}>Açıq</option>
+                </select>
+            </label>
+            <label>Bal
+                <input class="passage-question-points" type="number" min="0.01" max="100" step="0.01" value="${points}">
+            </label>
+            <button class="delete-btn" type="button" onclick="this.closest('.passage-question-card').remove()">🗑 Sil</button>
+        </div>
+        <textarea class="passage-question-text" rows="3" placeholder="Sualın mətnini yaz">${escapeHTML(data.question_text || data.text || "")}</textarea>
+        <div class="passage-question-fields"></div>
+    `;
+    container.appendChild(card);
+    renderPassageQuestionFields(card, type, options, correct);
+}
+
+function changePassageQuestionType(select) {
+    const card = select.closest(".passage-question-card");
+    card.dataset.questionType = select.value;
+    renderPassageQuestionFields(card, select.value, ["", ""], "");
+}
+
+function renderPassageQuestionFields(card, type, options, correct) {
+    const fields = card.querySelector(".passage-question-fields");
+    if (type === "open") {
+        fields.innerHTML = `
+            <label>Etalon cavab
+                <textarea class="passage-open-answer" rows="3" maxlength="4000" placeholder="Açıq sualın düzgün cavabı">${escapeHTML(correct || "")}</textarea>
+            </label>`;
+        return;
+    }
+
+    const normalized = options.length >= 2 ? options.slice(0, 6) : ["", ""];
+    fields.innerHTML = `
+        <div class="passage-option-toolbar">
+            <button type="button" class="secondary-btn passage-option-count" data-count="2">2 variant</button>
+            <button type="button" class="secondary-btn passage-option-count" data-count="4">4 variant</button>
+            <button type="button" class="secondary-btn passage-option-count" data-count="6">6 variant</button>
+        </div>
+        <div class="options-list passage-options">
+            ${normalized.map((option, index) => `
+                <div class="option-row">
+                    <input type="radio" name="passage-${card.dataset.questionId}" value="${index}" ${correct && correct === option ? "checked" : ""}>
+                    <input class="passage-option-input" data-index="${index}" value="${escapeHTML(option)}" placeholder="${String.fromCharCode(65 + index)} variantı">
+                </div>`).join("")}
+        </div>`;
+    fields.querySelectorAll(".passage-option-count").forEach(button => {
+        button.addEventListener("click", () => {
+            const count = Number(button.dataset.count);
+            const current = [...fields.querySelectorAll(".passage-option-input")].map(input => input.value);
+            const next = Array.from({ length: count }, (_, index) => current[index] || "");
+            renderPassageQuestionFields(card, "mcq", next, "");
+        });
+    });
+}
+
+async function collectPassages() {
+    const cards = [...document.querySelectorAll(".passage-card")];
+    if (!cards.length) throw new Error("Ən azı bir mətn əlavə et.");
+    return Promise.all(cards.map(async card => {
+        const title = card.querySelector(".passage-title")?.value.trim();
+        const content = card.querySelector(".passage-content")?.value.trim();
+        let imageUrl = card.querySelector(".passage-image")?.value.trim();
+        const imageFile = card.querySelector(".passage-image-file")?.files?.[0];
+        if (imageFile) {
+            if (imageFile.size > 1024 * 1024) {
+                throw new Error("Mətn şəkli 1 MB-dan böyük ola bilməz.");
+            }
+            imageUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ""));
+                reader.onerror = () => reject(new Error("Şəkil faylı oxunmadı."));
+                reader.readAsDataURL(imageFile);
+            });
+        }
+        if (!title || !content) throw new Error("Hər mətnin başlığını və mətnini doldur.");
+
+        const questionCards = [...card.querySelectorAll(".passage-question-card")];
+        if (!questionCards.length || questionCards.length > 30) {
+            throw new Error("Hər mətnə 1–30 sual əlavə et.");
+        }
+        const questions = questionCards.map(questionCard => {
+            const questionText = questionCard.querySelector(".passage-question-text")?.value.trim();
+            const points = Number(questionCard.querySelector(".passage-question-points")?.value);
+            if (!questionText) throw new Error("Bütün mətn suallarının mətnini doldur.");
+            if (!Number.isFinite(points) || points < 0.01 || points > 100) {
+                throw new Error("Hər sualın balı 0.01–100 arasında olmalıdır.");
+            }
+            if (questionCard.dataset.questionType === "open") {
+                const expectedAnswer = questionCard.querySelector(".passage-open-answer")?.value.trim();
+                if (!expectedAnswer) throw new Error("Hər açıq sual üçün etalon cavab yaz.");
+                return { question_text: questionText, question_type: "open", options: null, correct_answer: expectedAnswer, points };
+            }
+            const options = [...questionCard.querySelectorAll(".passage-option-input")].map(input => input.value.trim());
+            const selected = questionCard.querySelector(".passage-options input[type=\"radio\"]:checked");
+            if (options.length < 2 || options.length > 6 || options.some(option => !option)) {
+                throw new Error("Qapalı sualda 2–6 doldurulmuş cavab variantı olmalıdır.");
+            }
+            if (!selected) throw new Error("Hər qapalı sual üçün düzgün cavabı seç.");
+            return { question_text: questionText, question_type: "mcq", options, correct_answer: options[Number(selected.value)], points };
+        });
+        return { title, content, image_url: imageUrl || null, questions };
+    }));
+}
+
+async function generatePassageWithAI() {
+    const message = $("passageAiMessage");
+    if (message) message.textContent = "";
+    const topic = $("passageAiTopic")?.value.trim();
+    if (!topic) return alert("Mövzunu yaz.");
+    const button = $("passageAiGenerateButton");
+    if (button) { button.disabled = true; button.textContent = "Yaradılır..."; }
+    try {
+        const data = await api("/ai/generate-passage", "POST", {
+            topic,
+            grade: Number($("passageAiGrade")?.value || 0),
+            language: $("passageAiLanguage")?.value || "az",
+            length: $("passageAiLength")?.value || "medium",
+            count: Number($("passageAiCount")?.value || 10),
+            questionType: $("passageAiType")?.value || "mixed"
+        });
+        if (!data.passage) throw new Error("AI mətn qaytarmadı.");
+        addPassage(data.passage);
+        if (message) message.textContent = "AI mətn və suallarını yaradıb redaktora əlavə etdi.";
+    } catch (error) {
+        if (message) message.textContent = error.message;
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "✦ Mətn və suallar yarat"; }
+    }
+}
+
+/* =========================
    TEST YARATMA
 ========================= */
 
@@ -989,18 +1193,32 @@ async function createTest() {
     }
 
     try {
-        const questions = collectQuestions();
+        const format = document.querySelector(
+            'input[name="testFormat"]:checked'
+        )?.value || "regular";
 
-        await api("/tests", "POST", {
-            title,
-            questions,
-            duration_minutes
-        });
+        if (format === "passage") {
+            const passages = await collectPassages();
+            await api("/tests", "POST", {
+                title,
+                passages,
+                duration_minutes
+            });
+        } else {
+            const questions = collectQuestions();
+            await api("/tests", "POST", {
+                title,
+                questions,
+                duration_minutes
+            });
+        }
 
         $("testTitle").value = "";
         $("questionsContainer").innerHTML = "";
+        $("passagesContainer").innerHTML = "";
 
         questionCount = 0;
+        passageCount = 0;
 
         await refreshData();
 
@@ -1301,8 +1519,8 @@ function resultReviewHeader(resultId, score, total) {
             </div>
             <div class="review-screen-actions">
                 <div class="review-screen-score">
-                    <strong>${Number(score || 0)}</strong>
-                    <span>/ ${Number(total || 0)} bal</span>
+                    <strong data-review-score>${Number(score || 0)}</strong>
+                    <span>/ <span data-review-total>${Number(total || 0)}</span> bal</span>
                 </div>
                 <button type="button" class="review-close-button" data-close-review>
                     <span aria-hidden="true">×</span>
@@ -1396,22 +1614,41 @@ async function loadResultReview(resultId, button) {
             `;
         } else {
             const canEditResult = currentUser?.role === "teacher";
+            const renderedPassages = new Set();
             const questionsMarkup = items.map(item => {
                 const isOpen = item.type === "open";
-                const hasChoiceAnswer = Number.isInteger(item.selected_answer);
+                const hasChoiceAnswer = item.passage_id
+                    ? typeof item.selected_answer === "string"
+                    : Number.isInteger(item.selected_answer);
                 const gradeClass = item.is_correct
                     ? "is-correct"
                     : "is-incorrect";
+                const passageMarkup = item.passage_id &&
+                    !renderedPassages.has(String(item.passage_id))
+                    ? (() => {
+                        renderedPassages.add(String(item.passage_id));
+                        return `
+                            <section class="review-passage">
+                                <span class="section-label">MƏTN</span>
+                                <h2>${escapeHTML(item.passage_title || "Mətn")}</h2>
+                                ${item.passage_image_url ? `<img class="passage-image-preview" src="${escapeHTML(item.passage_image_url)}" alt="${escapeHTML(item.passage_title || "Mətn şəkli")}">` : ""}
+                                <div class="passage-reading-content">${escapeHTML(item.passage_content || "Mətn mövcud deyil.").replace(/\n/g, "<br>")}</div>
+                            </section>
+                        `;
+                    })()
+                    : "";
 
                 return `
+                    ${passageMarkup}
                     <article
                         class="review-question-card"
                         data-answer-index="${Number(item.index)}"
                         data-review-type="${isOpen ? "open" : "choice"}"
                     >
                         <header class="review-question-header">
-                            <span class="review-question-number">Sual ${Number(item.index) + 1}</span>
+                            <span class="review-question-number">${item.passage_id ? "Mətn sualı" : `Sual ${Number(item.index) + 1}`}</span>
                             <span class="review-question-kind">${isOpen ? "Açıq sual" : "Seçimli sual"}</span>
+                            ${item.passage_id ? `<span class="passage-question-points">${Number(item.points)} bal</span>` : ""}
                         </header>
                         <p class="review-question-text">${escapeHTML(item.question_text || "Sual mətni saxlanmayıb.")}</p>
                         ${
@@ -1431,8 +1668,12 @@ async function loadResultReview(resultId, button) {
                                 : `
                                     <div class="review-options">
                                         ${(Array.isArray(item.options) ? item.options : []).map((option, optionIndex) => {
-                                            const selected = optionIndex === item.selected_answer;
-                                            const answerKey = optionIndex === item.correct_answer;
+                                            const selected = item.passage_id
+                                                ? String(option) === String(item.selected_answer)
+                                                : optionIndex === item.selected_answer;
+                                            const answerKey = item.passage_id
+                                                ? String(option) === String(item.correct_answer)
+                                                : optionIndex === item.correct_answer;
                                             const optionClass = selected
                                                 ? item.is_correct
                                                     ? "is-selected-correct"
@@ -1553,6 +1794,11 @@ async function setResultAnswerGrade(resultId, index, isCorrect, item) {
             "PATCH",
             { index, is_correct: isCorrect }
         );
+        const reviewContainer = item.closest(".result-review");
+        const reviewScore = reviewContainer?.querySelector("[data-review-score]");
+        const reviewTotal = reviewContainer?.querySelector("[data-review-total]");
+        if (reviewScore) reviewScore.textContent = String(data.score);
+        if (reviewTotal) reviewTotal.textContent = String(data.total);
         const result = allResults.find(
             entry => String(entry.id) === String(resultId)
         );
@@ -1780,6 +2026,30 @@ function showTestScreen(attempt = {}) {
             </div>
 
             <form id="studentAnswerForm">
+
+                ${Array.isArray(currentTest.passages) ? currentTest.passages.map((passage, passageIndex) => `
+                    <section class="passage-reading-card">
+                        <h2>${passageIndex + 1}. ${escapeHTML(passage.title)}</h2>
+                        ${passage.image_url ? `<img class="passage-image-preview" src="${escapeHTML(passage.image_url)}" alt="${escapeHTML(passage.title)}">` : ""}
+                        <div class="passage-reading-content">${escapeHTML(passage.content).replace(/\n/g, "<br>")}</div>
+                        <div class="passage-reading-questions">
+                            ${(passage.questions || []).map((q, qIndex) => `
+                                <div class="question-card">
+                                    <h3>${qIndex + 1}. ${escapeHTML(q.question_text)}</h3>
+                                    <small class="passage-question-points">${Number(q.points)} bal</small>
+                                    ${q.question_type === "open"
+                                        ? `<label class="open-answer-field">Cavabın
+                                            <textarea class="open-answer-input" data-passage-answer="${escapeHTML(passage.id)}:${escapeHTML(q.id)}" maxlength="4000" rows="5" required></textarea>
+                                          </label>`
+                                        : (q.options || []).map((option, optionIndex) => `
+                                            <label class="answer-option">
+                                                <input type="radio" name="passage-answer-${passage.id}-${q.id}" value="${escapeHTML(option)}" required>
+                                                ${escapeHTML(option)}
+                                            </label>`).join("")}
+                                </div>`).join("")}
+                        </div>
+                    </section>
+                `).join("") : ""}
 
                 ${questions.map((q, i) => `
                     <div class="question-card">
@@ -2169,6 +2439,26 @@ function collectAnswers() {
     });
 }
 
+function collectPassageAnswers() {
+    const result = {};
+    document.querySelectorAll("[data-passage-answer]").forEach(input => {
+        result[input.dataset.passageAnswer] = input.value.trim();
+    });
+    document.querySelectorAll(
+        'input[name^="passage-answer-"]:checked'
+    ).forEach(input => {
+        const passage = currentTest.passages.find(item =>
+            input.name.includes(item.id)
+        );
+        if (!passage) return;
+        const question = passage.questions.find(item =>
+            input.name.endsWith(item.id)
+        );
+        if (question) result[`${passage.id}:${question.id}`] = input.value;
+    });
+    return result;
+}
+
 /* =========================
    AVTOMATİK GÖNDƏRİLMƏ
 ========================= */
@@ -2177,8 +2467,9 @@ async function forceSubmit(reason) {
     if (!currentTest || testSubmitting) return;
 
     const answers = collectAnswers();
+    const passageAnswers = collectPassageAnswers();
 
-    await sendTest(answers, true, reason);
+    await sendTest(answers, passageAnswers, true, reason);
 }
 
 /* =========================
@@ -2191,13 +2482,26 @@ async function submitTest(event) {
     if (!currentTest || testSubmitting) return;
 
     const answers = collectAnswers();
+    const passageAnswers = collectPassageAnswers();
 
     if (testDeadline && Date.now() >= testDeadline) {
-        return sendTest(answers, true, "time_expired");
+        const passageAnswers = collectPassageAnswers();
+        return sendTest(answers, passageAnswers, true, "time_expired");
     }
 
     if (answers.some(a => a === null)) {
         return alert("Bütün sualları cavablandır!");
+    }
+
+    if (
+        Array.isArray(currentTest.passages) &&
+        currentTest.passages.some(passage =>
+            (passage.questions || []).some(question =>
+                !passageAnswers[`${passage.id}:${question.id}`]?.trim()
+            )
+        )
+    ) {
+        return alert("Bütün mətn üzrə sualları cavablandır!");
     }
 
     if (!confirm(
@@ -2206,14 +2510,14 @@ async function submitTest(event) {
         return;
     }
 
-    await sendTest(answers, false, "manual");
+    await sendTest(answers, passageAnswers, false, "manual");
 }
 
 /* =========================
    TEST GÖNDƏR
 ========================= */
 
-async function sendTest(answers, forced, reason) {
+async function sendTest(answers, passageAnswers, forced, reason) {
     if (!currentTest || testSubmitting) return;
 
     const deadline = testDeadline;
@@ -2235,6 +2539,7 @@ async function sendTest(answers, forced, reason) {
             "POST",
             {
                 answers,
+                passageAnswers,
                 forced,
                 reason
             }
@@ -2493,6 +2798,11 @@ $("aiGenerateButton")?.addEventListener(
 $("pdfImportButton")?.addEventListener(
     "click",
     importPDFQuestions
+);
+
+$("passageAiGenerateButton")?.addEventListener(
+    "click",
+    generatePassageWithAI
 );
 
 /* =========================
