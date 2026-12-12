@@ -1656,6 +1656,67 @@ body.result-review-open {
     font-size: 11px;
 }
 
+.activity-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid #e8eaf0;
+    border-radius: 12px;
+    background: #fff;
+}
+
+#recentActivity {
+    display: grid;
+    gap: 10px;
+}
+
+.activity-item-info,
+.activity-item-meta {
+    display: grid;
+    gap: 4px;
+}
+
+.activity-item-info {
+    min-width: 0;
+}
+
+.activity-item-info strong,
+.activity-item-meta strong {
+    font-size: 13px;
+}
+
+.activity-item-info span {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.activity-item-meta {
+    flex: 0 0 auto;
+    justify-items: end;
+}
+
+.activity-item-meta strong {
+    color: var(--primary);
+}
+
+.activity-item-meta time {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+@media (max-width: 540px) {
+    .activity-item {
+        align-items: flex-start;
+    }
+
+    .activity-item-meta {
+        justify-items: start;
+    }
+}
+
 .item-card button {
     margin-top: 12px;
 }
