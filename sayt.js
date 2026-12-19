@@ -1862,7 +1862,8 @@ async function setResultAnswerGrade(resultId, index, isCorrect, item) {
             if (!Array.isArray(result.answers)) result.answers = [];
             result.answers[index] = data.answer;
         }
-
+// Müəllim qiyməti dəyişdikdən sonra leaderboard-u yenilə.
+await loadLeaderboard();
         const reviewer = data.answer.graded_by || "Müəllim";
         if (status) {
             status.classList.toggle("is-correct", isCorrect);
