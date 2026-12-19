@@ -2340,7 +2340,6 @@ function onExamContextMenu(event) {
     }
 
     event.preventDefault();
-    registerViolation("context_menu");
 }
 
 function onExamSelectStart(event) {
@@ -2349,7 +2348,6 @@ function onExamSelectStart(event) {
     }
 
     event.preventDefault();
-    registerViolation("text_selection");
 }
 
 function onExamDragStart(event) {
